@@ -131,6 +131,10 @@ def is_logged_in(br):
 
 class BookshareStore(BookshareStorePluginConfig, StorePlugin):
     def search(self, query, max_results=25, timeout=60):
+        if self._login_pending:
+            self.login()
+            # Leave login pending if the connection failed so the next search can retry.
+            self._login_pending = False
         for result in search_bookshare(query, max_results, timeout, self.br):
             yield result
 
@@ -197,13 +201,14 @@ class BookshareStore(BookshareStorePluginConfig, StorePlugin):
         self.br = self.create_browser() # TODO: fix this not creating on time?
         #self.config = BookshareConfig()
         self.config = CONFIG
-
-        self.login()
+        # Calibre initializes all stores at startup, even when the user is offline.
+        self._login_pending = True
 
     def save_settings(self, config_widget):
         config_widget.save_settings()
 
         self.login()
+        self._login_pending = False
 
 if __name__ == "__main__":
     for book in search_bookshare("Harry Potter"):
